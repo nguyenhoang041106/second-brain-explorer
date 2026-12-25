@@ -30,6 +30,8 @@ type server struct {
 	vault   *Vault
 	folder  string
 	suggest []Suggestion
+	handler http.Handler
+	stay    stay
 }
 
 const policy = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; " +
@@ -37,13 +39,14 @@ const policy = "default-src 'none'; script-src 'self'; style-src 'self'; connect
 
 // NewServer serves the page and its data. host is the only address it answers
 // to, so another website cannot reach the notes through the browser.
-func NewServer(host string, suggest []Suggestion) http.Handler {
+func NewServer(host string, suggest []Suggestion) *server {
 	s := &server{suggest: suggest}
 	pages, _ := fs.Sub(web, "web")
 	mux := http.NewServeMux()
 	mux.Handle("GET /", http.FileServerFS(pages))
 	mux.HandleFunc("GET /api/state", s.state)
 	mux.HandleFunc("POST /api/open", s.open)
+	mux.HandleFunc("GET /api/stay", s.stay.serve)
 	mux.HandleFunc("GET /api/notes", s.withVault(func(v *Vault, _ *http.Request) (any, int) {
 		return v.Notes(), 200
 	}))
@@ -68,7 +71,7 @@ func NewServer(host string, suggest []Suggestion) http.Handler {
 		return map[string]any{"Path": n.Path, "Title": n.Title, "Props": n.Props,
 			"Modified": n.Modified, "HTML": v.Render(n.Path, n.Body), "LinkedFrom": v.LinkedFrom(n.Path)}, 200
 	}))
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	s.handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Security-Policy", policy)
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
@@ -80,7 +83,10 @@ func NewServer(host string, suggest []Suggestion) http.Handler {
 		}
 		mux.ServeHTTP(w, r)
 	})
+	return s
 }
+
+func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.handler.ServeHTTP(w, r) }
 
 func send(w http.ResponseWriter, code int, value any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")

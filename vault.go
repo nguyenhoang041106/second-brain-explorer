@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -35,11 +36,12 @@ type Note struct {
 	refs  []ref       // links to other notes
 	dates []time.Time // when the note says it was last looked after
 	badly bool        // the file is not valid UTF-8
-	text  []rune      // searchable text, as shown in snippets
-	lower []rune      // the same text in lower case, rune for rune
-	start int         // where the body begins in text
-	head  string      // lower-case title
-	where string      // lower-case path
+	lower string      // lower-case path
+
+	text        []rune  // searchable text, as shown in snippets
+	start       int     // where the body begins in text
+	words       letters // text for searching, rune for rune
+	head, where letters // title and path for searching
 }
 
 // Vault is an opened folder. It only holds an fs.FS, which has no way to write.
@@ -80,6 +82,12 @@ func (v *Vault) Refresh() {
 	defer v.mu.Unlock()
 	next := map[string]*Note{}
 	var problems []string
+	type file struct {
+		path string
+		info fs.FileInfo
+		note *Note // nil when it could not be read
+	}
+	var changed []*file
 	fs.WalkDir(v.files, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			problems = append(problems, p+": could not be read")
@@ -102,22 +110,42 @@ func (v *Vault) Refresh() {
 			problems = append(problems, p+": could not be read")
 			return nil
 		}
-		n := v.notes[p]
-		if n == nil || !n.Modified.Equal(info.ModTime()) || n.size != info.Size() {
-			raw, err := fs.ReadFile(v.files, p)
-			if err != nil {
-				problems = append(problems, p+": could not be read")
-				return nil
-			}
-			n = parseNote(p, raw)
-			n.Modified, n.size = info.ModTime(), info.Size()
+		if n := v.notes[p]; n != nil && n.Modified.Equal(info.ModTime()) && n.size == info.Size() {
+			next[p] = n
+		} else {
+			changed = append(changed, &file{path: p, info: info})
 		}
+		return nil
+	})
+
+	// Reading is mostly waiting for the disk, so several files are read at once.
+	var wait sync.WaitGroup
+	var taken atomic.Int64
+	for range min(8, len(changed)) {
+		wait.Go(func() {
+			for i := taken.Add(1) - 1; i < int64(len(changed)); i = taken.Add(1) - 1 {
+				f := changed[i]
+				if raw, err := fs.ReadFile(v.files, f.path); err == nil {
+					f.note = parseNote(f.path, raw)
+					f.note.Modified, f.note.size = f.info.ModTime(), f.info.Size()
+				}
+			}
+		})
+	}
+	wait.Wait()
+	for _, f := range changed {
+		if f.note != nil {
+			next[f.path] = f.note
+		} else {
+			problems = append(problems, f.path+": could not be read")
+		}
+	}
+	for p, n := range next {
 		if n.badly {
 			problems = append(problems, p+": some characters are not UTF-8 and show as \ufffd")
 		}
-		next[p] = n
-		return nil
-	})
+	}
+	sort.Strings(problems)
 	v.notes, v.problems = next, problems
 	v.order = v.order[:0]
 	v.byName = map[string][]string{}
@@ -161,11 +189,8 @@ func parseNote(p string, raw []byte) *Note {
 	front = marks.Replace(front)
 	n.text = []rune(front + "\n" + marks.Replace(lineSigns.ReplaceAllString(body, "")))
 	n.start = utf8.RuneCountInString(front) + 1
-	n.lower = make([]rune, len(n.text))
-	for i, r := range n.text {
-		n.lower[i] = unicode.ToLower(r)
-	}
-	n.head, n.where = lowerCase(n.Title), lowerCase(norm.NFC.String(p))
+	n.lower = lowerCase(norm.NFC.String(p))
+	n.words, n.head, n.where = lettersOf(string(n.text)), lettersOf(n.Title), lettersOf(n.lower)
 	return n
 }
 

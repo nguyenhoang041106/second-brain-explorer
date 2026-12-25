@@ -16,6 +16,24 @@ def low(s):
     return unicodedata.normalize("NFC", s).lower()
 
 
+def pattern(word):
+    """A letter without an accent also matches the ones with an accent."""
+    return re.compile("".join(PLAIN.get(c) or re.escape(c) for c in word))
+
+
+PLAIN = {}
+for c in map(chr, range(0x250)), map(chr, range(0x1E00, 0x1F00)):
+    for letter in c:
+        base = "d" if letter == "đ" else unicodedata.normalize("NFD", letter)[0]
+        if letter == letter.lower() and base.isascii() and base.isalpha() and "LATIN" in unicodedata.name(letter, ""):
+            PLAIN[base] = PLAIN.get(base, "") + letter
+PLAIN = {base: f"[{letters}]" for base, letters in PLAIN.items()}
+
+
+def bare(s):
+    return "".join(c for c in unicodedata.normalize("NFD", s.replace("đ", "d")) if not unicodedata.combining(c))
+
+
 def call(path, body=None):
     req = urllib.request.Request(f"http://127.0.0.1:{PORT}{path}", headers={"X-Explorer": "1"},
                                  data=json.dumps(body).encode() if body else None)
@@ -32,6 +50,7 @@ for p in folder.rglob("*.md"):
 words = sorted({w for t in notes.values() for w in re.findall(r"\w+", t)})
 rnd = random.Random(1)
 queries = [(w, [w]) for w in words]
+queries += [(bare(w), [bare(w)]) for w in words if bare(w) != w and w.isascii() is False and "LATIN" in unicodedata.name(w[0], "")]
 queries += [(f"{a} {b}", [a, b]) for a, b in (rnd.sample(words, 2) for _ in range(300))]
 for t in notes.values():
     lines = [l for l in t.split("\n") if len(l.split()) > 4 and '"' not in l]
@@ -54,7 +73,7 @@ try:
     wrong = 0
     for q, need in queries:
         got = {h["Path"] for h in call("/api/search?q=" + urllib.parse.quote(q))}
-        want = {p for p, t in notes.items() if all(w in t for w in need)}
+        want = {p for p, t in notes.items() if all(pattern(w).search(t) for w in need)}
         if got != want:
             wrong += 1
             print("DIFFERENT", repr(q), "app only:", got - want, "expected only:", want - got)

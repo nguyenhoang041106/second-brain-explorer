@@ -63,7 +63,7 @@ func (v *Vault) findNote(target string) (string, bool) {
 	}
 	best := ""
 	for _, p := range v.byName[nameKey(path.Base(target))] {
-		have := v.notes[p].where
+		have := v.notes[p].lower
 		if have == want {
 			return p, true
 		}
@@ -82,7 +82,7 @@ func (v *Vault) findPath(p string) (string, bool) {
 	}
 	want := lowerCase(norm.NFC.String(p))
 	for _, q := range v.byName[nameKey(path.Base(p))] {
-		if v.notes[q].where == want {
+		if v.notes[q].lower == want {
 			return q, true
 		}
 	}

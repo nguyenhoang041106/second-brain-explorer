@@ -86,7 +86,10 @@ function drawMap(box, notes, links, center, linkTo) {
 
   const near = new Map(notes.map((n) => [n.Path, new Set()]));
   for (const l of links) { near.get(l.From)?.add(l.To); near.get(l.To)?.add(l.From); }
-  const shown = center ? notes.filter((n) => n.Path === center || near.get(center)?.has(n.Path)) : notes;
+  const most = 1000; // more dots than this are slow to draw and impossible to read
+  const kept = center ? notes.filter((n) => n.Path === center || near.get(center).has(n.Path)) : notes;
+  const shown = kept.length <= most ? kept
+    : [...kept].sort((a, b) => (b.Path === center) - (a.Path === center) || near.get(b.Path).size - near.get(a.Path).size).slice(0, most);
   const index = new Map(shown.map((n, i) => [n.Path, i]));
   const lines = new Map(); // one line for two notes, whichever way the links go
   for (const l of links) {
@@ -140,9 +143,12 @@ function drawMap(box, notes, links, center, linkTo) {
 
   const size = () => [box.clientWidth || 900, box.clientHeight || 600];
   let view; // the part of the map in sight: middle x and y, and units per pixel
-  const refresh = () => {
+  const look = () => {
     const [w, h] = size();
     picture.setAttribute("viewBox", [view.x - w * view.u / 2, view.y - h * view.u / 2, w * view.u, h * view.u].join(" "));
+  };
+  const refresh = () => {
+    look();
     for (const [i, n] of nodes.entries()) { // far out, dots stop shrinking so they stay easy to see and hit
       n.r = n.size * Math.max(1, view.u * 0.55);
       const [reach, dot] = dots[i].querySelectorAll("circle");
@@ -182,7 +188,7 @@ function drawMap(box, notes, links, center, linkTo) {
     if (!moved && Math.hypot(dx, dy) < 5) return;
     moved = true;
     view = { ...view, x: drag.view.x - dx * view.u, y: drag.view.y - dy * view.u };
-    refresh();
+    look();
   });
   picture.addEventListener("pointerup", () => { drag = null; });
   picture.addEventListener("click", (e) => { if (moved) e.preventDefault(); moved = false; }, true);
@@ -199,5 +205,5 @@ function drawMap(box, notes, links, center, linkTo) {
   tools.append(button("+", "Zoom in", () => zoom(0.75)), button("−", "Zoom out", () => zoom(1.34)), button("Fit", "Show the whole map", fit));
   box.replaceChildren(picture, legend, tools);
   fit();
-  return { fit, lines: lines.size };
+  return { fit, lines: lines.size, shown: shown.length };
 }

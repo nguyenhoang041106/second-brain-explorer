@@ -20,6 +20,39 @@ type Hit struct {
 	Snippet []Seg
 }
 
+// letters holds a text twice, rune for rune: in lower case, and in lower case
+// without accents.
+type letters struct{ exact, plain []rune }
+
+func lettersOf(s string) letters {
+	exact := []rune(lowerCase(s))
+	plain := make([]rune, len(exact))
+	for i, r := range exact {
+		plain[i] = withoutAccent(r)
+	}
+	return letters{exact, plain}
+}
+
+// Latin letters up to 0x1eff, which includes all Vietnamese ones.
+var plainLetters = func() (table [0x1f00]rune) {
+	for i := range table {
+		r := rune(i)
+		table[i] = r
+		if unicode.Is(unicode.Latin, r) {
+			table[i] = []rune(norm.NFD.String(string(r)))[0]
+		}
+	}
+	table['đ'] = 'd'
+	return
+}()
+
+func withoutAccent(r rune) rune {
+	if int(r) < len(plainLetters) {
+		return plainLetters[r]
+	}
+	return r
+}
+
 // terms splits a search into words. Words inside "double quotes" stay together.
 func terms(q string) []string {
 	q = lowerCase(norm.NFC.String(strings.NewReplacer("“", `"`, "”", `"`).Replace(q)))
@@ -38,8 +71,11 @@ func terms(q string) []string {
 	return out
 }
 
+const withText = 200 // how many hits come with a snippet; the page shows no more
+
 // Search returns the notes that contain every word, best match first. Upper
-// and lower case are the same; Vietnamese accents must match.
+// and lower case are the same. A letter typed without an accent also finds the
+// letter with one, but an accent that was typed has to be there.
 func (v *Vault) Search(q string) []Hit {
 	words := terms(q)
 	hits := []Hit{}
@@ -53,11 +89,12 @@ func (v *Vault) Search(q string) []Hit {
 		n := v.notes[p]
 		total := 0
 		for _, w := range words {
-			s := min(count(n.lower, []rune(w)), 10)
-			if strings.Contains(n.head, w) {
+			r := []rune(w)
+			s := min(count(n.words, r, true), 10) + min(count(n.words, r, false), 10)
+			if n.head.find(r, 0) >= 0 {
 				s += 100
 			}
-			if strings.Contains(n.where, w) {
+			if n.where.find(r, 0) >= 0 {
 				s += 20
 			}
 			if s == 0 {
@@ -68,27 +105,39 @@ func (v *Vault) Search(q string) []Hit {
 		}
 		if total > 0 {
 			score[p] = total
-			hits = append(hits, Hit{n.NoteInfo, n.snippet(words)})
+			hits = append(hits, Hit{NoteInfo: n.NoteInfo})
 		}
 	}
 	sort.SliceStable(hits, func(i, j int) bool { return score[hits[i].Path] > score[hits[j].Path] })
+	for i := range hits[:min(len(hits), withText)] {
+		hits[i].Snippet = v.notes[hits[i].Path].snippet(words)
+	}
 	return hits
 }
 
 // find returns the first place at or after from where word occurs, or -1.
-func find(text, word []rune, from int) int {
-	for i := from; i+len(word) <= len(text); i++ {
-		if text[i] == word[0] && slices.Equal(text[i:i+len(word)], word) {
-			return i
+func (l letters) find(word []rune, from int) int {
+next:
+	for i := from; i+len(word) <= len(l.exact); i++ {
+		for k, r := range word {
+			if l.plain[i+k] != r && l.exact[i+k] != r {
+				continue next
+			}
 		}
+		return i
 	}
 	return -1
 }
 
-func count(text, word []rune) int {
+func (l letters) upTo(end int) letters { return letters{l.exact[:end], l.plain[:end]} }
+
+// count says how often word occurs, with exactly its accents or with any.
+func count(l letters, word []rune, exact bool) int {
 	c := 0
-	for i := find(text, word, 0); i >= 0; i = find(text, word, i+len(word)) {
-		c++
+	for i := l.find(word, 0); i >= 0; i = l.find(word, i+len(word)) {
+		if !exact || slices.Equal(l.exact[i:i+len(word)], word) {
+			c++
+		}
 	}
 	return c
 }
@@ -102,13 +151,13 @@ func (n *Note) snippet(words []string) []Seg {
 		return i
 	}
 	from := skipSpace(n.start)
-	if title := []rune(n.head); find(n.lower[:min(from+len(title), len(n.lower))], title, from) == from {
+	if title := n.head.exact; n.words.upTo(min(from+len(title), len(n.text))).find(title, from) == from {
 		from = skipSpace(from + len(title))
 	}
 	at := -1
 	for _, start := range []int{from, 0} {
 		for _, w := range words {
-			if i := find(n.lower, []rune(w), start); i >= 0 && (at < 0 || i < at) {
+			if i := n.words.find([]rune(w), start); i >= 0 && (at < 0 || i < at) {
 				at = i
 			}
 		}
@@ -129,10 +178,10 @@ func (n *Note) snippet(words []string) []Seg {
 	for hi < len(n.text) && hi > at+80 && !unicode.IsSpace(n.text[hi]) {
 		hi--
 	}
-	hit := make([]bool, hi-lo)
+	hit, shown := make([]bool, hi-lo), n.words.upTo(hi)
 	for _, w := range words {
 		r := []rune(w)
-		for i := find(n.lower[:hi], r, lo); i >= 0; i = find(n.lower[:hi], r, i+1) {
+		for i := shown.find(r, lo); i >= 0; i = shown.find(r, i+1) {
 			for k := range r {
 				hit[i-lo+k] = true
 			}

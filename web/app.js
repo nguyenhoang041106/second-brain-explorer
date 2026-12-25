@@ -113,8 +113,10 @@ function listNotes(problems) {
 }
 
 function listHits(hits) {
-  $("status").textContent = hits.length ? `${plural(hits.length, "note")} found` : "No note has all of these words.";
-  $("list").replaceChildren(...hits.map((h) => {
+  const most = 200; // the app sends text for this many
+  $("status").textContent = !hits.length ? "No note has all of these words."
+    : `${plural(hits.length, "note")} found${hits.length > most ? `, the best ${most} are shown` : ""}`;
+  $("list").replaceChildren(...hits.slice(0, most).map((h) => {
     const text = el("span");
     for (const s of h.Snippet || []) text.append(s.Hit ? el("mark", { textContent: s.Text }) : s.Text);
     return el("a", { className: "hit", href: linkTo(h.Path) },
@@ -160,7 +162,7 @@ async function showMap(mine) {
     $("map-title").textContent = note ? `Around “${note.Title}”` : "Link map";
     $("map-about").replaceChildren(...(note
       ? ["Notes one link away. ", el("a", { href: "#map", textContent: "Show every note" })]
-      : [`${plural(all.length, "note")}, ${plural(drawn.lines, "connection")}. Click a dot to open the note. Scroll to zoom, drag to move.`]));
+      : [`${drawn.shown < all.length ? `The ${drawn.shown} most linked of ` : ""}${plural(all.length, "note")}, ${plural(drawn.lines, "connection")}. Click a dot to open the note. Scroll to zoom, drag to move.`]));
   } catch (e) {
     if (mine === opening) $("map-about").replaceChildren(el("span", { className: "error", textContent: e.message }));
   }
@@ -267,4 +269,17 @@ window.onfocus = async () => {
   } catch { /* the next click shows the message */ }
 };
 
+// While this connection is open the app keeps running. It stops soon after the
+// last window closes.
+async function stay() {
+  for (;;) {
+    try {
+      const reader = (await fetch("/api/stay", { headers: { "X-Explorer": "1" } })).body.getReader();
+      while (!(await reader.read()).done);
+    } catch { /* try again: the computer may have been asleep */ }
+    await new Promise((done) => setTimeout(done, 2000));
+  }
+}
+
+stay();
 begin().catch((e) => { $("start").hidden = false; $("open-error").textContent = e.message; });

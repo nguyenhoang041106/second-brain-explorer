@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"time"
 )
 
 func main() {
@@ -23,17 +24,24 @@ func main() {
 	}
 	host := l.Addr().String()
 	address := "http://" + host + "/"
-	handler := NewServer(host, suggestions())
+	server := NewServer(host, suggestions())
+	// The normal build has no black window, so these lines show only in the
+	// build with messages.
 	fmt.Println("Second Brain Explorer is running. It only reads your notes.")
 	fmt.Println()
 	fmt.Println("If no window opens, open this address in your browser:")
 	fmt.Println("   " + address)
 	fmt.Println()
-	fmt.Println("Close this black window to stop the app.")
 	if !*quiet {
-		go showWindow(address)
+		fmt.Println("The app stops by itself after you close its window.")
+		server.StopWhenUnused(5*time.Minute, 15*time.Second, func() { os.Exit(0) })
+		go func() {
+			if err := showWindow(address); err != nil {
+				fmt.Println("No window could be opened: " + err.Error())
+			}
+		}()
 	}
-	fail(http.Serve(l, handler).Error())
+	fail(http.Serve(l, server).Error())
 }
 
 func fail(why string) {

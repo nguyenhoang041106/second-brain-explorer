@@ -39,6 +39,9 @@ const rest = (ms = 250) => new Promise((r) => setTimeout(r, ms));
   ok("missing link does nothing", w.location.hash === before);
   w.location.hash = "#/wiki/projects/" + encodeURIComponent("Đi Đà Lạt.md"); await rest();
   ok("Vietnamese file name opens", d.title === "Đi Đà Lạt"); save("note");
+  $("search").value = "do am dat"; $("search").dispatchEvent(new w.Event("input")); await rest();
+  ok("search works without accents", [...$("list").querySelectorAll("a")].some((a) => /Độ ẩm đất/.test(a.textContent)));
+  $("search").value = ""; $("search").dispatchEvent(new w.Event("input")); await rest();
   // link map
   w.location.hash = "#/wiki/projects/Rooftop%20garden.md"; await rest();
   ok("linked from 7 notes", $("note").querySelectorAll(".from li").length === 7);
