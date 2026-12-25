@@ -6,6 +6,7 @@
 <title>Second Brain Explorer</title>
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
+<script src="map.js" defer></script>
 <script src="app.js" defer></script>
 </head>
 <body>
@@ -28,6 +29,7 @@
   <nav aria-label="Notes">
     <div id="top">
       <input id="search" type="search" placeholder="Search all notes  ( / )" aria-label="Search all notes" autocomplete="off" spellcheck="false">
+      <div id="views"><a href="#map">Link map</a></div>
       <p id="status" role="status"></p>
     </div>
     <div id="list"></div>
@@ -37,6 +39,10 @@
     </div>
   </nav>
   <article id="note" tabindex="-1"></article>
+  <section id="map" hidden aria-label="Link map">
+    <header><h1 id="map-title"></h1><p id="map-about"></p></header>
+    <div id="map-box"></div>
+  </section>
 </div>
 </body>
 </html>

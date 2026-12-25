@@ -2,11 +2,13 @@
   color-scheme: light dark;
   --bg: #fff; --side: #f4f6f5; --text: #1d2422; --soft: #5b6764; --line: #dbe1df;
   --accent: #1a6452; --pick: #dcebe6; --mark: #ffe58a; --code: #eef2f0; --bad: #a4341f;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s0: #8b9693;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #171b1a; --side: #1e2422; --text: #e4eae8; --soft: #9daaa6; --line: #323b38;
     --accent: #7fd0b9; --pick: #29413a; --mark: #6b5a13; --code: #242b29; --bad: #f0957f;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s0: #7d8986;
   }
 }
 * { box-sizing: border-box; }
@@ -71,3 +73,34 @@ mark { background: var(--mark); color: inherit; border-radius: 2px; }
 .body blockquote { margin: 1rem 0; padding: .1rem 1rem; border-left: 3px solid var(--accent); color: var(--soft); }
 .body a.missing { color: var(--bad); text-decoration: underline dashed; cursor: help; }
 .body hr { border: 0; border-top: 1px solid var(--line); }
+
+#views { display: flex; gap: 6px; margin-top: 8px; }
+#views a { padding: 3px 11px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); text-decoration: none; font-size: .9rem; }
+#views a:hover, #views a.on { border-color: var(--accent); }
+#views a.on { background: var(--pick); }
+.from { margin-top: 2.6rem; padding-top: .8rem; border-top: 1px solid var(--line); color: var(--soft); font-size: .92rem; }
+.from h2 { margin: 0; font-size: .92rem; }
+.from ul { margin: .3rem 0 0; padding-left: 1.2rem; }
+
+#map { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+#map header { padding: 18px 28px 6px; }
+#map h1 { margin: 0; font-size: 1.35rem; }
+#map header p { margin: 2px 0 0; color: var(--soft); font-size: .9rem; }
+#map-box { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+#map-box > svg { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#map-box line { stroke: var(--soft); stroke-opacity: .4; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+#map-box text { fill: var(--text); stroke: var(--bg); paint-order: stroke; stroke-linejoin: round; user-select: none; }
+.dot circle { fill: var(--s0); stroke: var(--bg); stroke-width: 2; }
+.dot.s1 circle { fill: var(--s1); } .dot.s2 circle { fill: var(--s2); } .dot.s3 circle { fill: var(--s3); }
+#map-box a.dot { cursor: pointer; outline: 0; }
+#map-box a.dot .reach { fill: transparent; stroke: none; }
+#map-box .center circle:not(.reach), #map-box a.dot:focus-visible circle:not(.reach) { stroke: var(--text); stroke-width: 3; }
+#map-box .center text { font-weight: 700; }
+#map-box .unnamed text { visibility: hidden; }
+#map-box .pointing .near text { visibility: visible; }
+#map-box .pointing > :not(.near) { opacity: .18; }
+#map-box .pointing line.near { stroke: var(--accent); stroke-opacity: 1; stroke-width: 2.5; }
+.legend { position: absolute; left: 20px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 3px 9px; border-radius: 6px; background: var(--bg); color: var(--soft); font-size: .85rem; }
+.legend svg { width: 11px; height: 11px; }
+.tools { position: absolute; right: 20px; top: 8px; display: flex; gap: 5px; }
+.tools button { padding: 3px 12px; background: var(--side); color: var(--text); border: 1px solid var(--line); }

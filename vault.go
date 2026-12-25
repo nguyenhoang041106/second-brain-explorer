@@ -32,6 +32,7 @@ type Note struct {
 	Modified time.Time
 
 	size  int64
+	refs  []ref  // links to other notes
 	badly bool   // the file is not valid UTF-8
 	text  []rune // searchable text, as shown in snippets
 	lower []rune // the same text in lower case, rune for rune
@@ -155,6 +156,7 @@ func parseNote(p string, raw []byte) *Note {
 	if n.Title == "" {
 		n.Title = norm.NFC.String(strings.TrimSuffix(path.Base(p), path.Ext(p)))
 	}
+	n.refs = readRefs(p, body)
 	front = marks.Replace(front)
 	n.text = []rune(front + "\n" + marks.Replace(lineSigns.ReplaceAllString(body, "")))
 	n.start = utf8.RuneCountInString(front) + 1

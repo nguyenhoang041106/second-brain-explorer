@@ -48,13 +48,16 @@ func NewServer(host string, suggest []Suggestion) http.Handler {
 	mux.HandleFunc("GET /api/search", s.withVault(func(v *Vault, r *http.Request) (any, int) {
 		return v.Search(r.URL.Query().Get("q")), 200
 	}))
+	mux.HandleFunc("GET /api/links", s.withVault(func(v *Vault, _ *http.Request) (any, int) {
+		return v.Links(), 200
+	}))
 	mux.HandleFunc("GET /api/note", s.withVault(func(v *Vault, r *http.Request) (any, int) {
 		n, ok := v.Note(r.URL.Query().Get("path"))
 		if !ok {
 			return "This note is not in the folder any more.", 404
 		}
 		return map[string]any{"Path": n.Path, "Title": n.Title, "Props": n.Props,
-			"Modified": n.Modified, "HTML": v.Render(n.Path, n.Body)}, 200
+			"Modified": n.Modified, "HTML": v.Render(n.Path, n.Body), "LinkedFrom": v.LinkedFrom(n.Path)}, 200
 	}))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Security-Policy", policy)

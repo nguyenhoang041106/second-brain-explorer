@@ -18,9 +18,12 @@ import (
 )
 
 var (
-	keyVault = parser.NewContextKey()
-	keyFrom  = parser.NewContextKey()
+	keyResolve = parser.NewContextKey()
+	keyFrom    = parser.NewContextKey()
 )
+
+// resolver says which note a link leads to, if there is one.
+type resolver func(ref) (string, bool)
 
 var markdown = goldmark.New(
 	goldmark.WithExtensions(extension.Strikethrough, extension.Linkify, extension.TaskList,
@@ -34,8 +37,10 @@ var markdown = goldmark.New(
 // Render turns a note's text into safe HTML. Links between notes become
 // "#/path" links that the page opens itself.
 func (v *Vault) Render(from, body string) string {
+	v.mu.Lock()
+	defer v.mu.Unlock()
 	pc := parser.NewContext()
-	pc.Set(keyVault, v)
+	pc.Set(keyResolve, resolver(v.resolve))
 	pc.Set(keyFrom, from)
 	var out bytes.Buffer
 	if err := markdown.Convert([]byte(body), &out, parser.WithContext(pc)); err != nil {
@@ -46,8 +51,6 @@ func (v *Vault) Render(from, body string) string {
 
 // findNote resolves the target of a [[wiki link]]: a file name, or a path.
 func (v *Vault) findNote(target string) (string, bool) {
-	v.mu.Lock()
-	defer v.mu.Unlock()
 	target = strings.TrimPrefix(target, "/")
 	want := lowerCase(norm.NFC.String(target))
 	if !isNote(want) {
@@ -69,8 +72,6 @@ func (v *Vault) findNote(target string) (string, bool) {
 
 // findPath resolves the exact path of an ordinary markdown link.
 func (v *Vault) findPath(p string) (string, bool) {
-	v.mu.Lock()
-	defer v.mu.Unlock()
 	if _, ok := v.notes[p]; ok {
 		return p, true
 	}
@@ -132,7 +133,7 @@ func (wikiLinks) Parse(_ ast.Node, block text.Reader, pc parser.Context) ast.Nod
 		return plain(strings.TrimPrefix(shown, "#"))
 	}
 	link := ast.NewLink()
-	p, found := pc.Get(keyVault).(*Vault).findNote(name)
+	p, found := pc.Get(keyResolve).(resolver)(ref{name, true})
 	pointAt(link, p, found)
 	link.AppendChild(link, plain(strings.TrimSpace(shown)))
 	return link
@@ -143,7 +144,7 @@ func (wikiLinks) Parse(_ ast.Node, block text.Reader, pc parser.Context) ast.Nod
 type localLinks struct{}
 
 func (localLinks) Transform(doc *ast.Document, reader text.Reader, pc parser.Context) {
-	v, from := pc.Get(keyVault).(*Vault), pc.Get(keyFrom).(string)
+	resolve, from := pc.Get(keyResolve).(resolver), pc.Get(keyFrom).(string)
 	var links []*ast.Link
 	var images []*ast.Image
 	ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
@@ -169,7 +170,7 @@ func (localLinks) Transform(doc *ast.Document, reader text.Reader, pc parser.Con
 		case err == nil && (u.Scheme == "http" || u.Scheme == "https" || u.Scheme == "mailto"):
 			outside(l)
 		case err == nil && u.Scheme == "" && u.Host == "" && isNote(u.Path):
-			p, found := v.findPath(path.Join(path.Dir(from), u.Path))
+			p, found := resolve(ref{path.Join(path.Dir(from), u.Path), false})
 			pointAt(l, p, found)
 		default: // nothing this app can open, so keep only the words
 			for c := l.FirstChild(); c != nil; {

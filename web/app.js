@@ -32,6 +32,7 @@ const linkTo = (path) => "#/" + path.split("/").map(encodeURIComponent).join("/"
 const currentPath = () => {
   try { return location.hash.startsWith("#/") ? decodeURIComponent(location.hash.slice(2)) : ""; } catch { return ""; }
 };
+const mapOf = (path) => "#map/" + linkTo(path).slice(2);
 const folderOf = (path) => path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
 
 async function begin() {
@@ -43,7 +44,7 @@ async function begin() {
   $("folder-name").title = state.Folder;
   notes = await api("/api/notes");
   await fillList();
-  await showNote();
+  await show();
 }
 
 function showStart(state) {
@@ -124,17 +125,48 @@ function listHits(hits) {
 
 function markCurrent() {
   const here = linkTo(currentPath());
+  for (const a of $("views").querySelectorAll("a")) {
+    a.classList.toggle("on", location.hash === a.getAttribute("href") || location.hash.startsWith(a.getAttribute("href") + "/"));
+  }
   for (const a of $("list").querySelectorAll("a")) {
     if (a.getAttribute("href") === here) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   }
 }
 
-async function showNote() {
+// show puts on the right what the address asks for: a note or the map.
+async function show() {
   const mine = ++opening;
+  const map = location.hash === "#map" || location.hash.startsWith("#map/");
+  $("map").hidden = !map;
+  $("note").hidden = map;
+  markCurrent();
+  await (map ? showMap(mine) : showNote(mine));
+}
+
+let fitMap = () => {};
+async function showMap(mine) {
+  let center = "";
+  try { center = decodeURIComponent(location.hash.slice(5)); } catch { /* show every note */ }
+  try {
+    const [all, graph] = await Promise.all([api("/api/notes"), api("/api/links")]);
+    if (mine !== opening) return;
+    const note = all.find((n) => n.Path === center);
+    const drawn = drawMap($("map-box"), all, graph.Links, note ? center : "", linkTo);
+    fitMap = drawn.fit;
+    document.title = note ? `Map: ${note.Title}` : "Link map";
+    $("map-title").textContent = note ? `Around “${note.Title}”` : "Link map";
+    $("map-about").replaceChildren(...(note
+      ? ["Notes one link away. ", el("a", { href: "#map", textContent: "Show every note" })]
+      : [`${plural(all.length, "note")}, ${plural(drawn.lines, "connection")}. Click a dot to open the note. Scroll to zoom, drag to move.`]));
+  } catch (e) {
+    if (mine === opening) $("map-about").replaceChildren(el("span", { className: "error", textContent: e.message }));
+  }
+}
+
+async function showNote(mine) {
   const path = currentPath();
   const box = $("note");
-  markCurrent();
   if (!path) {
     document.title = "Second Brain Explorer";
     box.replaceChildren(el("p", { className: "about",
@@ -151,12 +183,20 @@ async function showNote() {
     for (const a of body.querySelectorAll("a.missing")) a.title = "There is no note with this name";
     const props = el("dl", {}, ...(n.Props || []).map((p) =>
       el("div", {}, el("dt", { textContent: p.Key }), el("dd", { textContent: p.Value }))));
-    box.replaceChildren(el("p", { className: "about", textContent: `${n.Path}, file last changed ${when}` }), props, body);
+    box.replaceChildren(el("p", { className: "about", textContent: `${n.Path}, file last changed ${when}. ` }), props, body, linkedFrom(n));
+    box.firstChild.append(el("a", { href: mapOf(n.Path), textContent: "Show on map" }));
   } catch (e) {
     if (mine !== opening) return;
     box.replaceChildren(el("p", { className: "error", textContent: e.message }));
   }
   box.scrollTop = 0;
+}
+
+function linkedFrom(n) {
+  const from = n.LinkedFrom || [];
+  if (!from.length) return el("p", { className: "from", textContent: "No other note links here." });
+  return el("section", { className: "from" }, el("h2", { textContent: `Linked from ${plural(from.length, "note")}` }),
+    el("ul", {}, ...from.map((f) => el("li", {}, el("a", { href: linkTo(f.Path), textContent: f.Title, title: f.Path })))));
 }
 
 $("open").onsubmit = (e) => { e.preventDefault(); openFolder($("folder").value); };
@@ -171,7 +211,9 @@ $("search").onkeydown = (e) => {
   if (e.key === "Enter") $("list").querySelector("a")?.click();
 };
 $("note").onclick = (e) => { if (e.target.closest("a.missing")) e.preventDefault(); };
-window.onhashchange = showNote;
+window.onhashchange = show;
+let resized;
+window.onresize = () => { clearTimeout(resized); resized = setTimeout(() => { if (!$("map").hidden) fitMap(); }, 150); };
 window.onkeydown = (e) => {
   const typing = e.target.matches?.("input");
   if (!$("app").hidden && (e.key === "/" && !typing || e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey))) {
