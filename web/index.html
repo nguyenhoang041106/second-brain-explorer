@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Second Brain Explorer</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<main id="start" hidden>
+  <h1>Second Brain Explorer</h1>
+  <p>Open a folder of markdown notes. The app only reads it, and nothing leaves this computer.</p>
+  <div id="suggestions"></div>
+  <form id="open">
+    <label for="folder">Another folder</label>
+    <div class="row">
+      <input id="folder" autocomplete="off" spellcheck="false" placeholder="C:\Users\you\Documents\Notes">
+      <button>Open</button>
+    </div>
+    <p class="hint">In File Explorer, right-click the folder, choose “Copy as path”, then paste it here.</p>
+  </form>
+  <p id="open-error" class="error" role="alert"></p>
+</main>
+
+<div id="app" hidden>
+  <nav aria-label="Notes">
+    <div id="top">
+      <input id="search" type="search" placeholder="Search all notes  ( / )" aria-label="Search all notes" autocomplete="off" spellcheck="false">
+      <p id="status" role="status"></p>
+    </div>
+    <div id="list"></div>
+    <div id="foot">
+      <span id="folder-name"></span>
+      <button id="change" class="quiet">Change folder</button>
+    </div>
+  </nav>
+  <article id="note" tabindex="-1"></article>
+</div>
+</body>
+</html>
