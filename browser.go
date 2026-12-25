@@ -14,6 +14,9 @@ func showWindow(address string) error {
 		return exec.Command("xdg-open", address).Start()
 	}
 	for _, dir := range []string{"ProgramFiles(x86)", "ProgramFiles"} {
+		if os.Getenv(dir) == "" {
+			continue
+		}
 		edge := filepath.Join(os.Getenv(dir), "Microsoft", "Edge", "Application", "msedge.exe")
 		if _, err := os.Stat(edge); err == nil {
 			if exec.Command(edge, "--app="+address).Start() == nil {

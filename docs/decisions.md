@@ -18,14 +18,22 @@ after use. So the app also cannot remember the last folder; it offers
 
 **goldmark for markdown.** A well-known library with no dependencies of its own.
 Wiki links are a small addition in `render.go`. HTML inside a note is shown as
-text, so nothing in a note can run and no words go missing.
+text, so nothing in a note can run and no words go missing. Only web and mail
+addresses can be clicked, because other kinds can start programs.
 
-**A black console window for now.** It shows errors and is the way to stop the
-app. Batch 4 (packaging) can replace it.
+**No console window, and the app stops with its window.** Each page keeps one
+connection open. When the last one ends, the app waits 15 seconds, for a reload,
+and stops. If no page ever connects, it stops after 5 minutes. A second build with
+a console window exists for finding problems.
 
-**Search is a plain scan of notes in memory.** Exact and simple. Speed on large
-folders is for batch 4. Text is put into one Unicode form first, because
-Vietnamese letters can be stored in two ways that look the same.
+**Search is a plain scan of notes in memory.** Exact, simple and fast enough: 0.15
+seconds for 5,000 notes. Text is put into one Unicode form first, because
+Vietnamese letters can be stored in two ways that look the same. Each letter is
+kept with and without its accent. A plain letter matches both, a typed accent has
+to be there, and only Latin letters lose their marks.
+
+**Every request looks at the folder again**, but reads only files whose size or time
+changed. So edits made in another program show up without a refresh button.
 
 **The map and the page read links with the same parser.** So a link in a code block
 is not a link in either. The layout is about 40 lines in `web/map.js`: linked notes

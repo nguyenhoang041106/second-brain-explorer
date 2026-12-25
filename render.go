@@ -155,6 +155,7 @@ func (localLinks) Transform(doc *ast.Document, reader text.Reader, pc parser.Con
 	resolve, from := pc.Get(keyResolve).(resolver), pc.Get(keyFrom).(string)
 	var links []*ast.Link
 	var images []*ast.Image
+	var bare []*ast.AutoLink
 	ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if entering {
 			switch n := n.(type) {
@@ -163,7 +164,7 @@ func (localLinks) Transform(doc *ast.Document, reader text.Reader, pc parser.Con
 			case *ast.Image:
 				images = append(images, n)
 			case *ast.AutoLink:
-				outside(n)
+				bare = append(bare, n)
 			}
 		}
 		return ast.WalkContinue, nil
@@ -175,7 +176,7 @@ func (localLinks) Transform(doc *ast.Document, reader text.Reader, pc parser.Con
 		}
 		u, err := url.Parse(dest)
 		switch {
-		case err == nil && (u.Scheme == "http" || u.Scheme == "https" || u.Scheme == "mailto"):
+		case err == nil && opensOutside(u):
 			outside(l)
 		case err == nil && u.Scheme == "" && u.Host == "" && isNote(u.Path):
 			p, found := resolve(ref{path.Join(path.Dir(from), u.Path), false})
@@ -189,6 +190,14 @@ func (localLinks) Transform(doc *ast.Document, reader text.Reader, pc parser.Con
 			l.Parent().RemoveChild(l.Parent(), l)
 		}
 	}
+	for _, a := range bare { // such as <https://example.com>
+		u, err := url.Parse(string(a.URL(reader.Source())))
+		if a.AutoLinkType == ast.AutoLinkEmail || err == nil && opensOutside(u) {
+			outside(a)
+		} else {
+			a.Parent().ReplaceChild(a.Parent(), a, plain(string(a.Label(reader.Source()))))
+		}
+	}
 	for _, i := range images {
 		label := string(i.Text(reader.Source())) //nolint:staticcheck // short and enough here
 		if label == "" {
@@ -196,6 +205,12 @@ func (localLinks) Transform(doc *ast.Document, reader text.Reader, pc parser.Con
 		}
 		i.Parent().ReplaceChild(i.Parent(), i, plain("[picture: "+label+"]"))
 	}
+}
+
+// opensOutside keeps a note from starting other programs, which links such as
+// "ms-settings:" or "file:" could do.
+func opensOutside(u *url.URL) bool {
+	return u.Scheme == "http" || u.Scheme == "https" || u.Scheme == "mailto"
 }
 
 func outside(n ast.Node) {

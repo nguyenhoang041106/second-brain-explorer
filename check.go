@@ -70,7 +70,7 @@ var (
 	datedKey  = regexp.MustCompile(`(?i)^(?:` + datedWords + `)$`)
 	datedLine = regexp.MustCompile(`(?i)^[\s>*_+-]*(?:` + datedWords + `)[*_]*[ \t]*:`)
 	heading   = regexp.MustCompile(`^ {0,3}(#{1,6})[ \t]+(.*)$`)
-	nowTitle  = regexp.MustCompile(`(?i)current status|^status\b|(?:trạng thái|tình trạng|tình hình) hiện tại`)
+	nowTitle  = regexp.MustCompile(`(?i)current status|^status(?:$|[ ]*[:(,–-])|(?:trạng thái|tình trạng|tình hình) hiện tại`)
 )
 
 // readDates finds the dates a note gives for itself: in its front matter, in

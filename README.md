@@ -1,39 +1,48 @@
 # Second Brain Explorer
 
-Opens a folder of markdown notes, shows and searches them, draws a map of the
-links between them, and lists outdated notes and broken links. It only reads the
-notes, it works offline, and it saves nothing on the computer.
+A small Windows app for a folder of markdown notes, such as an Obsidian vault.
+
+- **Search** every note, with or without Vietnamese accents
+- **Link map** of the notes and the links between them
+- **Check** for outdated notes and broken links
+
+It only reads. It never changes a note, never uses the internet and saves nothing
+on the computer. It is one program with nothing to install.
 
 ## Run it on Windows
 
-1. Right-click the downloaded zip and choose **Extract All**.
+1. Right-click the zip and choose **Extract All**.
 2. Open the new folder and double-click **SecondBrainExplorer.exe**.
 3. If Windows says it protected your PC, choose **More info**, then **Run anyway**.
    The message appears because the program is not signed.
 4. Click **Made-up sample notes** to try it, or **My Second Brain** if it is offered.
    For any other folder, paste its path.
 
-A black window opens beside the app. Close it to stop the app. If no app window
-opens, the black window shows an address to open in a browser.
+Close the window to stop the app. It ends by itself about 15 seconds later.
+
+If nothing opens, run **SecondBrainExplorer-messages.exe** in the same folder. It is
+the same app with a black window that shows an address to open in a browser, and
+any error.
 
 ## Search
 
 - Every word must be in the note: `pump soil`
 - Quotes keep words together: `"drip line"`
-- Upper and lower case are the same. Vietnamese accents must match for now.
+- Upper and lower case are the same.
+- `do am` finds "độ ẩm", "do am" and "đo âm". `độ ẩm` finds only "độ ẩm". Notes that
+  match your accents exactly come first.
 - `/` jumps to the search box, Enter opens the first result.
 
 ## Link map
 
-- **Link map** shows every note as a dot and every link as a line. A larger dot has
-  more links. The three folders with the most notes have a colour each.
+- Every note is a dot and every link a line. A larger dot has more links. The three
+  folders with the most notes have a colour each.
 - Point at a dot to see its links and name, click it to open the note.
 - **Show on map**, at the top of a note, shows only that note and its neighbours.
 - The end of a note lists the notes that link to it.
+- With more than 1,000 notes, the map shows the 1,000 with the most links.
 
 ## Check
-
-**Check** lists two things: outdated notes and broken links.
 
 - A note is outdated when its latest date is more than 90 days ago. You can change
   this to 30 or 180 days, or a year.
@@ -48,17 +57,29 @@ opens, the black window shows an address to open in a browser.
 - A broken link points to a note that is not in the folder. Links to headings, web
   pages and other files, such as PDFs, are not checked.
 
-## What it does not do yet
+## What it does not do
 
-- Search without Vietnamese accents
-- Pictures: it shows `[picture: name]`
-- Links to a heading open the note at the top
-- Remembering the last folder
+- Edit notes
+- Show pictures: it shows `[picture: name]`
+- Jump to a heading: such a link opens the note at the top
+- Remember the last folder, because it saves nothing. `Documents\Second Brain` is
+  offered every time when it exists.
+- Follow shortcuts and links to other folders, or open folders whose name starts
+  with a dot
 
 ## For developers
 
-Go 1.27 or newer. `go test ./...` runs the tests, and
-`GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o dist/SecondBrainExplorer.exe .`
-builds the program. `tools/check_search.py` compares search with a separate
-implementation, and `tools/check_page.js` clicks through the page.
-See `docs/decisions.md` for the choices made and `PROGRESS.md` for the state.
+Written in Go, with the page as plain HTML, CSS and JavaScript. Needs Go 1.27.
+
+```
+go test ./...                             the tests
+go run . -no-window                       run it and open the address yourself
+python tools/pack.py out.zip              build for Windows and make the zip
+python tools/check_search.py PROGRAM sample-notes
+                                          compare search with a separate implementation
+```
+
+[docs/decisions.md](docs/decisions.md) explains the choices, and
+[docs/testing.md](docs/testing.md) says what was tested and what was not.
+
+MIT license. The notes in `sample-notes` are made up.

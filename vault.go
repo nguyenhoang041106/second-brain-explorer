@@ -89,6 +89,10 @@ func (v *Vault) Refresh() {
 	}
 	var changed []*file
 	fs.WalkDir(v.files, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil && p == "." {
+			problems = append(problems, "the folder could not be read")
+			return nil
+		}
 		if err != nil {
 			problems = append(problems, p+": could not be read")
 			if d != nil && d.IsDir() {
@@ -248,7 +252,7 @@ func parseProps(front string) []Prop {
 }
 
 var (
-	heading1   = regexp.MustCompile(`^ {0,3}#[ \t]+(.+?)[ \t]*#*[ \t]*$`)
+	heading1   = regexp.MustCompile(`^ {0,3}#[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$`)
 	titleMarks = strings.NewReplacer("**", "", "`", "", "[[", "", "]]", "")
 )
 
