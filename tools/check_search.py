@@ -5,7 +5,7 @@ Usage: python check_search.py PROGRAM NOTES_FOLDER [prefix such as wine]
 Every word in the notes, some two-word searches and some phrases are looked up
 in the app. The expected notes come from this file, which reads the notes itself.
 """
-import json, pathlib, random, re, subprocess, sys, unicodedata, urllib.parse, urllib.request
+import json, pathlib, random, re, subprocess, sys, time, unicodedata, urllib.parse, urllib.request
 
 program, folder, prefix = sys.argv[1], pathlib.Path(sys.argv[2]).resolve(), sys.argv[3:]
 PORT = 47000 + random.randrange(900)
@@ -70,14 +70,16 @@ try:
     assert listed == set(notes), listed ^ set(notes)
     for n in listed:
         assert call("/api/note?path=" + urllib.parse.quote(n))["HTML"]
-    wrong = 0
+    wrong, waited = 0, []
     for q, need in queries:
+        start = time.perf_counter()
         got = {h["Path"] for h in call("/api/search?q=" + urllib.parse.quote(q))}
+        waited.append(time.perf_counter() - start)
         want = {p for p, t in notes.items() if all(pattern(w).search(t) for w in need)}
         if got != want:
             wrong += 1
             print("DIFFERENT", repr(q), "app only:", got - want, "expected only:", want - got)
-    print(f"{len(queries)} searches over {len(notes)} notes, {wrong} different")
+    print(f"{len(queries)} searches over {len(notes)} notes, {wrong} different, {1000 * sorted(waited)[len(waited) // 2]:.0f} ms each")
 finally:
     app.kill()
 sys.exit(bool(wrong))

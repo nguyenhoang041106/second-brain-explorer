@@ -6,6 +6,8 @@ State of version 0.9.0, 25 December 2026.
 
 - `go test ./...`: about 40 tests. They include 300 generated notes with known links,
   400 with known dates, and the sample notes worked out by hand.
+- GitHub runs the tests, builds the program and compares the searches on Windows and
+  Ubuntu after every push (`.github/workflows/check.yml`).
 - Read-only: a test compares names, contents, times and modes of all files before
   and after use, and another allows only `os` functions that cannot change a file.
   On Linux the system calls were recorded while the page was used: no note was
@@ -20,7 +22,8 @@ State of version 0.9.0, 25 December 2026.
 
 ## Not checked
 
-- The program was built for Windows but has not been started there.
+- On Windows the program has only been started without its window. Opening the window
+  and the zip on a normal PC are untested.
 - The page has not been seen in a real browser. Its layout was drawn with
   WeasyPrint, a document renderer. Zooming and dragging with a mouse, and Edge
   closing the connection when its window closes, are untested.
