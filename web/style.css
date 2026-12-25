@@ -97,6 +97,7 @@ mark { background: var(--mark); color: inherit; border-radius: 2px; }
 #map-box .center circle:not(.reach), #map-box a.dot:focus-visible circle:not(.reach) { stroke: var(--text); stroke-width: 3; }
 #map-box .center text { font-weight: 700; }
 #map-box .unnamed text { visibility: hidden; }
+#map-box a.dot:hover text, #map-box a.dot:focus-visible text { visibility: visible; }
 #map-box .pointing .near text { visibility: visible; }
 #map-box .pointing > :not(.near) { opacity: .18; }
 #map-box .pointing line.near { stroke: var(--accent); stroke-opacity: 1; stroke-width: 2.5; }
