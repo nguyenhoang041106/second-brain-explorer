@@ -22,8 +22,9 @@ function layoutMap(count, links) {
         dx[i] += ex * push; dy[i] += ey * push;
         dx[j] -= ex * push; dy[j] -= ey * push;
       }
-      dx[i] -= x[i] * 0.35; // a weak pull to the middle keeps unlinked notes near
-      dy[i] -= y[i] * 0.35;
+      const home = degree[i] ? 0.6 : 1.6; // no link holds an unlinked note, so the middle pulls it harder
+      dx[i] -= x[i] * home;
+      dy[i] -= y[i] * home;
     }
     for (const [a, b] of links) {
       const ex = x[a] - x[b], ey = y[a] - y[b];
@@ -95,7 +96,7 @@ function drawMap(box, notes, links, center, linkTo) {
   const spots = layoutMap(shown.length, [...lines.values()]);
   const nodes = shown.map((n, i) => {
     const count = near.get(n.Path).size;
-    return { ...spots[i], note: n, r: 6 + 2.2 * Math.sqrt(count), weight: n.Path === center ? 1e9 : count,
+    return { ...spots[i], note: n, r: 0, size: 6 + 2.2 * Math.sqrt(count), weight: n.Path === center ? 1e9 : count,
       label: n.Title.length > 30 ? n.Title.slice(0, 29) + "…" : n.Title };
   });
 
@@ -105,8 +106,8 @@ function drawMap(box, notes, links, center, linkTo) {
     const says = `${n.note.Title}: ${count} linked note${count === 1 ? "" : "s"}`;
     return svg("a", { href: linkTo(n.note.Path), class: `dot s${slot}${n.note.Path === center ? " center" : ""}`, "aria-label": says },
       svg("title", {}, says),
-      svg("circle", { cx: n.x, cy: n.y, r: n.r + 7, class: "reach" }),
-      svg("circle", { cx: n.x, cy: n.y, r: n.r }),
+      svg("circle", { cx: n.x, cy: n.y, class: "reach" }),
+      svg("circle", { cx: n.x, cy: n.y }),
       svg("text"));
   });
   const strokes = [...lines.values()].map(([a, b]) =>
@@ -142,6 +143,12 @@ function drawMap(box, notes, links, center, linkTo) {
   const refresh = () => {
     const [w, h] = size();
     picture.setAttribute("viewBox", [view.x - w * view.u / 2, view.y - h * view.u / 2, w * view.u, h * view.u].join(" "));
+    for (const [i, n] of nodes.entries()) { // far out, dots stop shrinking so they stay easy to see and hit
+      n.r = n.size * Math.max(1, view.u * 0.55);
+      const [reach, dot] = dots[i].querySelectorAll("circle");
+      reach.setAttribute("r", n.r + 7 * view.u);
+      dot.setAttribute("r", n.r);
+    }
     const labels = placeLabels(nodes, view.u);
     nodes.forEach((n, i) => {
       const text = dots[i].lastChild, at = labels.get(n) || { x: n.x, y: n.y + n.r + 15 * view.u, anchor: "middle" };

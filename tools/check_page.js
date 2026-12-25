@@ -10,7 +10,8 @@ const rest = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   const vc = new VirtualConsole(); vc.on("jsdomError", (e) => ok("no page error", false, e.message));
   const dom = await JSDOM.fromURL(base, { runScripts: "dangerously", resources: "usable", pretendToBeVisual: true, virtualConsole: vc,
-    beforeParse(w) { w.fetch = (u, o) => fetch(new URL(u, base), o); } });
+    beforeParse(w) { w.fetch = (u, o) => fetch(new URL(u, base), o);
+      for (const [k, v] of [["clientWidth", 940], ["clientHeight", 700]]) Object.defineProperty(w.HTMLElement.prototype, k, { get: () => v }); } });
   const w = dom.window, d = w.document, $ = (i) => d.getElementById(i);
   const save = (n) => { if (!process.argv[3]) return; const c = dom.serialize(); fs.writeFileSync(`${process.argv[3]}/${n}.html`, c); };
   const type = async (t) => { $("search").value = t; $("search").dispatchEvent(new w.Event("input")); await rest(); };
@@ -38,6 +39,36 @@ const rest = (ms = 250) => new Promise((r) => setTimeout(r, ms));
   ok("missing link does nothing", w.location.hash === before);
   w.location.hash = "#/wiki/projects/" + encodeURIComponent("Đi Đà Lạt.md"); await rest();
   ok("Vietnamese file name opens", d.title === "Đi Đà Lạt"); save("note");
+  // link map
+  w.location.hash = "#/wiki/projects/Rooftop%20garden.md"; await rest();
+  ok("linked from 7 notes", $("note").querySelectorAll(".from li").length === 7);
+  const mapLink = [...$("note").querySelectorAll("a")].find((a) => a.textContent === "Show on map");
+  mapLink.click(); await rest();
+  const dots = () => [...$("map-box").querySelectorAll("a.dot")];
+  ok("map around a note", !$("map").hidden && $("note").hidden && dots().length === 8 && $("map-box").querySelectorAll(".center").length === 1, dots().length); save("around");
+  d.querySelector("#views a").click(); await rest();
+  ok("map shows every note", dots().length === 17 && d.title === "Link map");
+  ok("map tab is marked", d.querySelector("#views a.on")?.textContent === "Link map");
+  ok("three folder colours and the rest", d.querySelectorAll(".legend span").length === 4, d.querySelector(".legend").textContent); save("map");
+  const nums = [...$("map-box").querySelectorAll("circle, line, text")].flatMap((e) => ["cx", "cy", "x1", "y1", "x2", "y2", "x", "y"].map((k) => e.getAttribute(k)).filter((x) => x !== null).map(Number));
+  ok("every position is a number", nums.length > 100 && nums.every(Number.isFinite));
+  const lonely = dots().find((x) => /Sleep and memory/.test(x.getAttribute("aria-label")));
+  ok("unlinked note is on the map", /: 0 linked notes/.test(lonely?.getAttribute("aria-label")));
+  const garden = dots().find((x) => /Rooftop/.test(x.getAttribute("aria-label")));
+  garden.dispatchEvent(new w.Event("focus"));
+  ok("pointing brings out neighbours", $("map-box").querySelectorAll("a.near").length === 8 && $("map-box").querySelectorAll("line.near").length === 7);
+  garden.dispatchEvent(new w.Event("blur"));
+  const box0 = $("map-box").firstChild.getAttribute("viewBox");
+  d.querySelector(".tools button").click();
+  ok("zoom changes the view", $("map-box").firstChild.getAttribute("viewBox") !== box0);
+  // jsdom does not follow links inside a picture, so take the dot's address
+  ok("a click on a dot is let through", garden.dispatchEvent(new w.MouseEvent("click", { bubbles: true, cancelable: true })));
+  const mouse = (type, x) => garden.dispatchEvent(new w.MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, buttons: 1 }));
+  mouse("pointerdown", 0); mouse("pointermove", 80); mouse("pointerup", 80);
+  ok("letting go after a drag opens nothing", !mouse("click", 80) && mouse("click", 80));
+  w.location.hash = garden.getAttribute("href"); await rest();
+  ok("a dot leads to its note", d.title === "Rooftop garden" && $("map").hidden && !$("note").hidden, d.title);
+  // MORE
   $("change").click(); await rest(); ok("change folder returns to first screen", !$("start").hidden);
   w.close(); process.exit();
 })();
