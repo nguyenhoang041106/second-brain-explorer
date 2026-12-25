@@ -34,10 +34,13 @@ def bare(s):
     return "".join(c for c in unicodedata.normalize("NFD", s.replace("đ", "d")) if not unicodedata.combining(c))
 
 
+opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
 def call(path, body=None):
     req = urllib.request.Request(f"http://127.0.0.1:{PORT}{path}", headers={"X-Explorer": "1"},
                                  data=json.dumps(body).encode() if body else None)
-    with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=20) as r:
+    with opener.open(req, timeout=20) as r:
         return json.load(r)
 
 
