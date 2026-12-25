@@ -6,8 +6,10 @@ import (
 	"io/fs"
 	"net/http"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 //go:embed web
@@ -50,6 +52,13 @@ func NewServer(host string, suggest []Suggestion) http.Handler {
 	}))
 	mux.HandleFunc("GET /api/links", s.withVault(func(v *Vault, _ *http.Request) (any, int) {
 		return v.Links(), 200
+	}))
+	mux.HandleFunc("GET /api/check", s.withVault(func(v *Vault, r *http.Request) (any, int) {
+		days, err := strconv.Atoi(r.URL.Query().Get("days"))
+		if err != nil || days < 0 {
+			days = 90
+		}
+		return v.Check(time.Now(), days), 200
 	}))
 	mux.HandleFunc("GET /api/note", s.withVault(func(v *Vault, r *http.Request) (any, int) {
 		n, ok := v.Note(r.URL.Query().Get("path"))

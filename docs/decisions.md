@@ -26,3 +26,13 @@ app. Batch 4 (packaging) can replace it.
 **Search is a plain scan of notes in memory.** Exact and simple. Speed on large
 folders is for batch 4. Text is put into one Unicode form first, because
 Vietnamese letters can be stored in two ways that look the same.
+
+**The map and the page read links with the same parser.** So a link in a code block
+is not a link in either. The layout is about 40 lines in `web/map.js`: linked notes
+pull together, all notes push apart, and the start is fixed, so the same notes give
+the same picture. Names that would cover each other are left out until you zoom in
+or point at a dot.
+
+**A note's own date comes before the file's date.** Syncing and copying change file
+dates. The newest date up to today counts, so a planned date does not make a note
+look fresh. The app does not judge whether the text is still true.

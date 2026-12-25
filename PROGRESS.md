@@ -19,13 +19,29 @@ Not checked:
   WeasyPrint, a document renderer, which draws text boxes and buttons differently.
 - Edge app mode, OneDrive folders and large folders
 
-## Batch 2 of 5: starts with
+## Batches 2 and 3 of 5: done, 25 December 2026
+
+- Link map of all notes or around one note, and a "Linked from" list under each note
+- Check page: outdated notes and broken links
+
+Checked:
+- `go test ./...` passes. It includes 300 generated notes with known links, 400 with
+  known dates, and the sample notes worked out by hand.
+- 997 searches still agree with the separate implementation (Linux build)
+- 34 steps through the page with a DOM library (jsdom)
+- System calls recorded while the page was used: no file opened for writing
+- The map of 17 and of 300 notes and the check page were drawn and looked at.
+  A layout of 1,000 notes takes about 0.2 seconds.
+
+Not checked:
+- Still never started on Windows, and never seen in a real browser. Zooming and
+  dragging with a real mouse are untested.
+- The owner's own notes. How they write dates decides how good the outdated list is.
+
+## Batch 4 of 5: starts with
 
 1. Fix whatever the owner reports from Windows.
-2. Link map: collect links while reading notes (`findNote` and `findPath` in
-   `render.go` already resolve them), add `/api/links`, then draw the map and the
-   "linked from" list. `Noise filtering` in the samples is a link to a missing note,
-   and `Sleep and memory` has no links.
+2. Search without Vietnamese accents, speed on a large folder (every request looks
+   at all files again), and Windows packaging (icon, no console window).
 
-Batch 3: outdated notes and broken links. Batch 4: speed, search without accents,
-Windows packaging. Batch 5: fresh review, fixes, guide.
+Batch 5: fresh review, fixes, guide.

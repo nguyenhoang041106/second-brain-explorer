@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"net/url"
 	"path"
+	"regexp"
 	"strings"
 
 	"github.com/yuin/goldmark"
@@ -21,6 +22,10 @@ var (
 	keyResolve = parser.NewContextKey()
 	keyFrom    = parser.NewContextKey()
 )
+
+// Files that notes often link to, but that this app does not open. A name such as
+// "Release 1.2" also has a dot, so only known endings count.
+var otherFile = regexp.MustCompile(`(?i)\.(?:pdf|png|jpe?g|gif|svg|webp|bmp|heic|docx?|xlsx?|pptx?|csv|txt|html?|zip|mp3|m4a|wav|mp4|mov|canvas|base)$`)
 
 // resolver says which note a link leads to, if there is one.
 type resolver func(ref) (string, bool)
@@ -131,6 +136,9 @@ func (wikiLinks) Parse(_ ast.Node, block text.Reader, pc parser.Context) ast.Nod
 	name, _, _ := strings.Cut(target, "#")
 	if name == "" { // a heading in this same note
 		return plain(strings.TrimPrefix(shown, "#"))
+	}
+	if otherFile.MatchString(name) {
+		return plain(strings.TrimSpace(shown))
 	}
 	link := ast.NewLink()
 	p, found := pc.Get(keyResolve).(resolver)(ref{name, true})

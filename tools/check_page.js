@@ -68,7 +68,20 @@ const rest = (ms = 250) => new Promise((r) => setTimeout(r, ms));
   ok("letting go after a drag opens nothing", !mouse("click", 80) && mouse("click", 80));
   w.location.hash = garden.getAttribute("href"); await rest();
   ok("a dot leads to its note", d.title === "Rooftop garden" && $("map").hidden && !$("note").hidden, d.title);
-  // MORE
+  // notes to check
+  $("views").querySelector('a[href="#check"]')?.click(); await rest();
+  const rows = () => [...d.querySelectorAll("#old tr")].map((r) => r.textContent);
+  ok("check page opens", $("check") && !$("check").hidden && $("note").hidden && $("map").hidden && d.title === "Notes to check");
+  ok("check tab is marked", d.querySelectorAll("#views a.on").length === 1 && d.querySelector("#views a.on").textContent === "Check");
+  ok("oldest note comes first", /^Sleep and memory.*2024.*754|^Sleep and memory.*2024/.test(rows()[1]), rows().slice(0, 3).join(" / "));
+  ok("notes with an old date are listed", ["Bike repair", "Độ ẩm đất", "Rooftop garden", "Cà phê pha tay"].every((t) => rows().some((r) => r.startsWith(t))), rows().length - 1); save("check");
+  $("days").value = "365"; $("days").dispatchEvent(new w.Event("change")); await rest();
+  ok("a longer time gives fewer notes", rows().length >= 3 && !rows().some((r) => r.startsWith("Cà phê")), rows().length - 1);
+  ok("broken link is listed with its note", d.querySelectorAll("#broken li").length === 1 && /Weather station.*Noise filtering/s.test($("broken").textContent), $("broken").textContent);
+  $("old-about").textContent = ""; w.dispatchEvent(new w.Event("focus")); await rest();
+  ok("coming back to the window checks again", $("old-about").textContent !== "");
+  $("broken").querySelector("a").click(); await rest();
+  ok("a listed note opens", d.title === "Weather station" && $("check").hidden, d.title);
   $("change").click(); await rest(); ok("change folder returns to first screen", !$("start").hidden);
   w.close(); process.exit();
 })();

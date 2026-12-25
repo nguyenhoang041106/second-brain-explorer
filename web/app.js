@@ -134,14 +134,16 @@ function markCurrent() {
   }
 }
 
-// show puts on the right what the address asks for: a note or the map.
+// show puts on the right what the address asks for: a note, the map or the check.
 async function show() {
   const mine = ++opening;
   const map = location.hash === "#map" || location.hash.startsWith("#map/");
+  const check = location.hash === "#check";
   $("map").hidden = !map;
-  $("note").hidden = map;
+  $("check").hidden = !check;
+  $("note").hidden = map || check;
   markCurrent();
-  await (map ? showMap(mine) : showNote(mine));
+  await (map ? showMap(mine) : check ? showCheck(mine) : showNote(mine));
 }
 
 let fitMap = () => {};
@@ -161,6 +163,39 @@ async function showMap(mine) {
       : [`${plural(all.length, "note")}, ${plural(drawn.lines, "connection")}. Click a dot to open the note. Scroll to zoom, drag to move.`]));
   } catch (e) {
     if (mine === opening) $("map-about").replaceChildren(el("span", { className: "error", textContent: e.message }));
+  }
+}
+
+async function showCheck(mine) {
+  document.title = "Notes to check";
+  $("check-error").textContent = "";
+  try {
+    const found = await api("/api/check?days=" + $("days").value);
+    if (mine !== opening) return;
+    const old = found.Outdated, broken = found.Broken;
+    $("old-about").textContent = old.length
+      ? `${plural(old.length, "note")}, oldest first. The date is the latest one the note gives for itself, or else the day its file last changed.`
+      : "Every note has a newer date.";
+    $("old").hidden = !old.length;
+    $("old").replaceChildren(
+      el("tr", {}, ...["Note", "Latest date", "Days ago"].map((t) => el("th", { textContent: t, scope: "col" }))),
+      ...old.map((o) => el("tr", {},
+        el("td", {}, el("a", { href: linkTo(o.Path), textContent: o.Title }), el("small", { textContent: o.Path + (o.Status ? `, status: ${o.Status}` : "") })),
+        el("td", {}, new Date(o.Date + "T12:00").toLocaleDateString(undefined, { dateStyle: "medium" }), el("small", { textContent: o.Said ? "in the note" : "file changed" })),
+        el("td", { textContent: o.Days }))));
+    const groups = new Map();
+    for (const b of broken) {
+      if (!groups.has(b.Path)) groups.set(b.Path, []);
+      groups.get(b.Path).push(b);
+    }
+    $("broken-about").textContent = broken.length
+      ? `${plural(broken.length, "link")} in ${plural(groups.size, "note")} ${broken.length === 1 ? "leads" : "lead"} to a note that is not in this folder.`
+      : "Every link between notes leads somewhere.";
+    $("broken").replaceChildren(...[...groups.values()].map((g) => el("section", {},
+      el("a", { href: linkTo(g[0].Path), textContent: g[0].Title, title: g[0].Path }),
+      el("ul", {}, ...g.map((b) => el("li", { textContent: b.Target }))))));
+  } catch (e) {
+    if (mine === opening) $("check-error").textContent = e.message;
   }
 }
 
@@ -212,6 +247,7 @@ $("search").onkeydown = (e) => {
 };
 $("note").onclick = (e) => { if (e.target.closest("a.missing")) e.preventDefault(); };
 window.onhashchange = show;
+$("days").onchange = show;
 let resized;
 window.onresize = () => { clearTimeout(resized); resized = setTimeout(() => { if (!$("map").hidden) fitMap(); }, 150); };
 window.onkeydown = (e) => {
@@ -227,6 +263,7 @@ window.onfocus = async () => {
   try {
     notes = await api("/api/notes");
     if (!$("search").value.trim()) await fillList();
+    if (!$("check").hidden) await show();
   } catch { /* the next click shows the message */ }
 };
 

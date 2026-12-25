@@ -1,7 +1,8 @@
 # Second Brain Explorer
 
-Opens a folder of markdown notes, shows them and searches them. It only reads
-the notes, it works offline, and it saves nothing on the computer.
+Opens a folder of markdown notes, shows and searches them, draws a map of the
+links between them, and lists outdated notes and broken links. It only reads the
+notes, it works offline, and it saves nothing on the computer.
 
 ## Run it on Windows
 
@@ -22,9 +23,33 @@ opens, the black window shows an address to open in a browser.
 - Upper and lower case are the same. Vietnamese accents must match for now.
 - `/` jumps to the search box, Enter opens the first result.
 
+## Link map
+
+- **Link map** shows every note as a dot and every link as a line. A larger dot has
+  more links. The three folders with the most notes have a colour each.
+- Point at a dot to see its links and name, click it to open the note.
+- **Show on map**, at the top of a note, shows only that note and its neighbours.
+- The end of a note lists the notes that link to it.
+
+## Check
+
+**Check** lists two things: outdated notes and broken links.
+
+- A note is outdated when its latest date is more than 90 days ago. You can change
+  this to 30 or 180 days, or a year.
+- The latest date is the newest one, up to today, that the note gives for itself:
+  - in its properties, such as `updated:` or `date:` (`created:` does not count)
+  - in a line that starts with `Updated:`, `Last updated:`, `Date:`, `Ngày:` or `Cập nhật:`
+  - under a heading such as `Current status` or `Trạng thái hiện tại`
+- In `4/3/2026` the day comes first, so this is 4 March.
+- A note without such a date gets the day its file last changed. Copying or syncing
+  a folder can make that day newer than the last real edit.
+- Notes named after a date, such as `2026-12-20.md`, are never called outdated.
+- A broken link points to a note that is not in the folder. Links to headings, web
+  pages and other files, such as PDFs, are not checked.
+
 ## What it does not do yet
 
-- Link map, list of outdated notes, list of broken links
 - Search without Vietnamese accents
 - Pictures: it shows `[picture: name]`
 - Links to a heading open the note at the top

@@ -29,7 +29,7 @@
   <nav aria-label="Notes">
     <div id="top">
       <input id="search" type="search" placeholder="Search all notes  ( / )" aria-label="Search all notes" autocomplete="off" spellcheck="false">
-      <div id="views"><a href="#map">Link map</a></div>
+      <div id="views"><a href="#map">Link map</a><a href="#check">Check</a></div>
       <p id="status" role="status"></p>
     </div>
     <div id="list"></div>
@@ -42,6 +42,18 @@
   <section id="map" hidden aria-label="Link map">
     <header><h1 id="map-title"></h1><p id="map-about"></p></header>
     <div id="map-box"></div>
+  </section>
+  <section id="check" hidden aria-label="Notes to check">
+    <h1>Notes to check</h1>
+    <p id="check-error" class="error" role="alert"></p>
+    <h2>Outdated notes</h2>
+    <p><label for="days">Nothing newer than</label>
+      <select id="days"><option value="30">30 days</option><option value="90" selected>90 days</option><option value="180">180 days</option><option value="365">1 year</option></select></p>
+    <p id="old-about" class="about"></p>
+    <table id="old"></table>
+    <h2>Broken links</h2>
+    <p id="broken-about" class="about"></p>
+    <div id="broken"></div>
   </section>
 </div>
 </body>

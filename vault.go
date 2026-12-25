@@ -32,13 +32,14 @@ type Note struct {
 	Modified time.Time
 
 	size  int64
-	refs  []ref  // links to other notes
-	badly bool   // the file is not valid UTF-8
-	text  []rune // searchable text, as shown in snippets
-	lower []rune // the same text in lower case, rune for rune
-	start int    // where the body begins in text
-	head  string // lower-case title
-	where string // lower-case path
+	refs  []ref       // links to other notes
+	dates []time.Time // when the note says it was last looked after
+	badly bool        // the file is not valid UTF-8
+	text  []rune      // searchable text, as shown in snippets
+	lower []rune      // the same text in lower case, rune for rune
+	start int         // where the body begins in text
+	head  string      // lower-case title
+	where string      // lower-case path
 }
 
 // Vault is an opened folder. It only holds an fs.FS, which has no way to write.
@@ -156,7 +157,7 @@ func parseNote(p string, raw []byte) *Note {
 	if n.Title == "" {
 		n.Title = norm.NFC.String(strings.TrimSuffix(path.Base(p), path.Ext(p)))
 	}
-	n.refs = readRefs(p, body)
+	n.refs, n.dates = readRefs(p, body), readDates(n.Props, body)
 	front = marks.Replace(front)
 	n.text = []rune(front + "\n" + marks.Replace(lineSigns.ReplaceAllString(body, "")))
 	n.start = utf8.RuneCountInString(front) + 1

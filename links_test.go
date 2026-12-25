@@ -43,6 +43,19 @@ func TestLinksOfEveryKindAreFoundOnce(t *testing.T) {
 	}
 }
 
+func TestLinksToOtherFilesAreNotBrokenNotes(t *testing.T) {
+	d := t.TempDir()
+	write(t, d, "a.md", "[[scan.PDF]] [[data.xlsx|numbers]] [[Release 1.2]] [[Version 2.0]] [b](b.pdf)")
+	write(t, d, "Release 1.2.md", "x")
+	v := open(t, d)
+	if got := broken(v.Links()); !reflect.DeepEqual(got, []string{"a.md -> Version 2.0"}) {
+		t.Errorf("missing %v", got)
+	}
+	if html := v.Render("a.md", "[[scan.PDF]] [[data.xlsx|numbers]]"); html != "<p>scan.PDF numbers</p>\n" {
+		t.Errorf("shown as %s", html)
+	}
+}
+
 // Worked out by reading the sample notes.
 func TestSampleNotesLinks(t *testing.T) {
 	v := open(t, "sample-notes")
